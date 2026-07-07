@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>حاسبة المصروفات اليومية</title>
+<style>
+  :root {
+    --bg: #f5f6fa;
+    --card: #ffffff;
+    --text: #1f2430;
+    --muted: #6b7280;
+    --primary: #4a90e2;
+    --primary-dark: #3a7bc8;
+    --danger: #e05252;
+    --success: #2fa36b;
+    --warning: #d98a1f;
+    --border: #e3e6ee;
+    --shadow: 0 1px 4px rgba(20, 30, 60, .08);
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171f;
+      --card: #1e2330;
+      --text: #e8eaf0;
+      --muted: #9aa3b5;
+      --border: #2c3345;
+      --shadow: 0 1px 4px rgba(0, 0, 0, .4);
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 16px;
+  }
+  .container { max-width: 860px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 20px; }
+  header h1 { font-size: 1.6rem; color: var(--primary); }
+  header p { color: var(--muted); font-size: .9rem; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card h2 { font-size: 1.05rem; margin-bottom: 12px; }
+
+  /* ---- summary tiles ---- */
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 14px;
+    text-align: center;
+  }
+  .tile .label { font-size: .8rem; color: var(--muted); }
+  .tile .value { font-size: 1.35rem; font-weight: 700; margin-top: 2px; }
+  .tile .value.danger { color: var(--danger); }
+  .tile .value.ok { color: var(--success); }
+
+  /* ---- budget bar ---- */
+  .budget-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .budget-bar { flex: 1 1 200px; height: 12px; background: var(--border); border-radius: 6px; overflow: hidden; }
+  .budget-bar > div { height: 100%; background: var(--success); border-radius: 6px; transition: width .3s, background .3s; }
+  .budget-msg { font-size: .85rem; color: var(--muted); width: 100%; }
+
+  /* ---- form ---- */
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  form .full { grid-column: 1 / -1; }
+  label { font-size: .82rem; color: var(--muted); display: block; margin-bottom: 3px; }
+  input, select, button {
+    font: inherit;
+    color: inherit;
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  input:focus, select:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+  button {
+    cursor: pointer;
+    border: none;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 600;
+    transition: background .15s;
+  }
+  button:hover { background: var(--primary-dark); }
+  button.secondary { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
+  button.secondary:hover { background: rgba(74, 144, 226, .1); }
+  button.danger-btn { background: transparent; color: var(--danger); border: none; font-size: 1rem; width: auto; padding: 4px 8px; }
+
+  /* ---- filters ---- */
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin-bottom: 12px; }
+  .toolbar > div { flex: 1 1 130px; }
+  .toolbar button { flex: 0 0 auto; width: auto; }
+
+  /* ---- table ---- */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-size: .8rem; font-weight: 600; }
+  td.amount { font-weight: 700; }
+  .cat-badge {
+    display: inline-block;
+    font-size: .78rem;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: rgba(74, 144, 226, .12);
+    color: var(--primary);
+  }
+  .empty { text-align: center; color: var(--muted); padding: 24px 0; }
+
+  /* ---- chart ---- */
+  .chart-row { display: flex; flex-direction: column; gap: 8px; }
+  .chart-item { display: flex; align-items: center; gap: 10px; font-size: .88rem; }
+  .chart-item .name { flex: 0 0 110px; }
+  .chart-item .bar { flex: 1; height: 16px; background: var(--border); border-radius: 8px; overflow: hidden; }
+  .chart-item .bar > div { height: 100%; border-radius: 8px; }
+  .chart-item .amt { flex: 0 0 auto; color: var(--muted); font-size: .82rem; }
+
+  footer { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 8px; }
+  @media (max-width: 560px) {
+    form { grid-template-columns: 1fr; }
+    .chart-item .name { flex-basis: 80px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>💰 حاسبة المصروفات اليومية</h1>
+    <p>سجّل مصروفاتك وتابع إنفاقك اليومي والشهري — البيانات تُحفظ على جهازك</p>
+  </header>
+
+  <!-- summary tiles -->
+  <div class="summary">
+    <div class="tile"><div class="label">مصروف اليوم</div><div class="value" id="todayTotal">0</div></div>
+    <div class="tile"><div class="label">هذا الأسبوع</div><div class="value" id="weekTotal">0</div></div>
+    <div class="tile"><div class="label">هذا الشهر</div><div class="value" id="monthTotal">0</div></div>
+    <div class="tile"><div class="label">متوسط اليوم (الشهر)</div><div class="value" id="avgDaily">0</div></div>
+  </div>
+
+  <!-- budget -->
+  <div class="card">
+    <h2>🎯 الميزانية اليومية</h2>
+    <div class="budget-row">
+      <input type="number" id="budgetInput" min="0" step="any" placeholder="حدد ميزانيتك اليومية" style="flex:0 0 180px; width:auto;">
+      <button id="saveBudget" style="width:auto;">حفظ</button>
+      <div class="budget-bar"><div id="budgetFill" style="width:0%"></div></div>
+    </div>
+    <div class="budget-msg" id="budgetMsg">لم تُحدد ميزانية بعد.</div>
+  </div>
+
+  <!-- add expense -->
+  <div class="card">
+    <h2>➕ إضافة مصروف</h2>
+    <form id="expenseForm">
+      <div>
+        <label for="amount">المبلغ *</label>
+        <input type="number" id="amount" min="0.01" step="any" required placeholder="0.00">
+      </div>
+      <div>
+        <label for="category">الفئة</label>
+        <select id="category">
+          <option>طعام</option>
+          <option>مواصلات</option>
+          <option>تسوق</option>
+          <option>فواتير</option>
+          <option>صحة</option>
+          <option>ترفيه</option>
+          <option>تعليم</option>
+          <option>أخرى</option>
+        </select>
+      </div>
+      <div>
+        <label for="date">التاريخ</label>
+        <input type="date" id="date">
+      </div>
+      <div>
+        <label for="note">ملاحظة</label>
+        <input type="text" id="note" maxlength="80" placeholder="اختياري">
+      </div>
+      <button type="submit" class="full">إضافة المصروف</button>
+    </form>
+  </div>
+
+  <!-- category chart -->
+  <div class="card">
+    <h2>📊 توزيع مصروفات الشهر حسب الفئة</h2>
+    <div class="chart-row" id="chart"><div class="empty">لا توجد بيانات بعد</div></div>
+  </div>
+
+  <!-- expense list -->
+  <div class="card">
+    <h2>📋 سجل المصروفات</h2>
+    <div class="toolbar">
+      <div>
+        <label for="filterPeriod">الفترة</label>
+        <select id="filterPeriod">
+          <option value="day">اليوم</option>
+          <option value="week">هذا الأسبوع</option>
+          <option value="month" selected>هذا الشهر</option>
+          <option value="all">الكل</option>
+        </select>
+      </div>
+      <div>
+        <label for="filterCategory">الفئة</label>
+        <select id="filterCategory"><option value="all">كل الفئات</option></select>
+      </div>
+      <button class="secondary" id="exportCsv">⬇ تصدير CSV</button>
+      <button class="secondary" id="clearAll" style="color:var(--danger); border-color:var(--danger);">🗑 مسح الكل</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>التاريخ</th><th>الفئة</th><th>الملاحظة</th><th>المبلغ</th><th></th></tr>
+        </thead>
+        <tbody id="expenseBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="emptyMsg" hidden>لا توجد مصروفات في هذه الفترة</div>
+  </div>
+
+  <footer>جميع البيانات محفوظة محليًا في متصفحك (localStorage) ولا تُرسل لأي خادم.</footer>
+</div>
+
+<script>
+"use strict";
+
+/* ------------------------ storage ------------------------ */
+const STORE_KEY = "daily-expenses-v1";
+const BUDGET_KEY = "daily-budget-v1";
+
+function loadExpenses() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+  catch { return []; }
+}
+function saveExpenses() { localStorage.setItem(STORE_KEY, JSON.stringify(expenses)); }
+function loadBudget() { return parseFloat(localStorage.getItem(BUDGET_KEY)) || 0; }
+
+let expenses = loadExpenses();
+let budget = loadBudget();
+
+/* ------------------------ date helpers ------------------------ */
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function startOfWeek() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  // week starts Saturday (common in Arabic-speaking countries)
+  const diff = (d.getDay() + 1) % 7;
+  d.setDate(d.getDate() - diff);
+  return d;
+}
+function inPeriod(dateStr, period) {
+  if (period === "all") return true;
+  const today = todayStr();
+  if (period === "day") return dateStr === today;
+  const d = new Date(dateStr + "T00:00:00");
+  if (period === "week") return d >= startOfWeek() && dateStr <= today;
+  if (period === "month") return dateStr.slice(0, 7) === today.slice(0, 7);
+  return false;
+}
+
+/* ------------------------ formatting ------------------------ */
+const fmt = new Intl.NumberFormat("ar", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+function money(n) { return fmt.format(n); }
+
+const CAT_COLORS = ["#4a90e2", "#2fa36b", "#d98a1f", "#9b59b6", "#e05252", "#17a2b8", "#7f8c8d", "#c2185b"];
+
+/* ------------------------ rendering ------------------------ */
+const $ = (id) => document.getElementById(id);
+
+function renderSummary() {
+  const today = expenses.filter(e => inPeriod(e.date, "day")).reduce((s, e) => s + e.amount, 0);
+  const week = expenses.filter(e => inPeriod(e.date, "week")).reduce((s, e) => s + e.amount, 0);
+  const monthList = expenses.filter(e => inPeriod(e.date, "month"));
+  const month = monthList.reduce((s, e) => s + e.amount, 0);
+  const daysWithSpending = new Set(monthList.map(e => e.date)).size || 1;
+
+  $("todayTotal").textContent = money(today);
+  $("weekTotal").textContent = money(week);
+  $("monthTotal").textContent = money(month);
+  $("avgDaily").textContent = money(month / daysWithSpending);
+
+  // budget bar
+  if (budget > 0) {
+    const pct = Math.min(100, (today / budget) * 100);
+    const fill = $("budgetFill");
+    fill.style.width = pct + "%";
+    fill.style.background = pct >= 100 ? "var(--danger)" : pct >= 80 ? "var(--warning)" : "var(--success)";
+    const remaining = budget - today;
+    $("budgetMsg").textContent = remaining >= 0
+      ? `أنفقت ${money(today)} من ${money(budget)} — المتبقي اليوم: ${money(remaining)}`
+      : `⚠️ تجاوزت ميزانيتك اليومية بمقدار ${money(-remaining)}!`;
+    $("todayTotal").className = "value " + (today > budget ? "danger" : "ok");
+  } else {
+    $("budgetFill").style.width = "0%";
+    $("budgetMsg").textContent = "لم تُحدد ميزانية بعد.";
+    $("todayTotal").className = "value";
+  }
+}
+
+function renderChart() {
+  const monthList = expenses.filter(e => inPeriod(e.date, "month"));
+  const byCat = {};
+  for (const e of monthList) byCat[e.category] = (byCat[e.category] || 0) + e.amount;
+  const entries = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+  const chart = $("chart");
+  if (!entries.length) {
+    chart.innerHTML = '<div class="empty">لا توجد بيانات بعد</div>';
+    return;
+  }
+  const max = entries[0][1];
+  const total = entries.reduce((s, [, v]) => s + v, 0);
+  chart.innerHTML = entries.map(([cat, val], i) => `
+    <div class="chart-item">
+      <span class="name">${escapeHtml(cat)}</span>
+      <div class="bar"><div style="width:${(val / max) * 100}%; background:${CAT_COLORS[i % CAT_COLORS.length]}"></div></div>
+      <span class="amt">${money(val)} (${Math.round((val / total) * 100)}٪)</span>
+    </div>`).join("");
+}
+
+function renderTable() {
+  const period = $("filterPeriod").value;
+  const cat = $("filterCategory").value;
+  const list = expenses
+    .filter(e => inPeriod(e.date, period) && (cat === "all" || e.category === cat))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+
+  const body = $("expenseBody");
+  body.innerHTML = list.map(e => `
+    <tr>
+      <td>${e.date}</td>
+      <td><span class="cat-badge">${escapeHtml(e.category)}</span></td>
+      <td>${escapeHtml(e.note || "—")}</td>
+      <td class="amount">${money(e.amount)}</td>
+      <td><button class="danger-btn" data-del="${e.id}" title="حذف">✕</button></td>
+    </tr>`).join("");
+  $("emptyMsg").hidden = list.length > 0;
+}
+
+function renderCategoryFilter() {
+  const cats = [...new Set(expenses.map(e => e.category))].sort();
+  const sel = $("filterCategory");
+  const current = sel.value;
+  sel.innerHTML = '<option value="all">كل الفئات</option>' +
+    cats.map(c => `<option>${escapeHtml(c)}</option>`).join("");
+  if ([...sel.options].some(o => o.value === current)) sel.value = current;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function renderAll() {
+  renderSummary();
+  renderChart();
+  renderCategoryFilter();
+  renderTable();
+}
+
+/* ------------------------ events ------------------------ */
+$("date").value = todayStr();
+$("budgetInput").value = budget || "";
+
+$("expenseForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const amount = parseFloat($("amount").value);
+  if (!amount || amount <= 0) return;
+  expenses.push({
+    id: Date.now(),
+    amount,
+    category: $("category").value,
+    date: $("date").value || todayStr(),
+    note: $("note").value.trim(),
+  });
+  saveExpenses();
+  $("amount").value = "";
+  $("note").value = "";
+  $("amount").focus();
+  renderAll();
+});
+
+$("expenseBody").addEventListener("click", (ev) => {
+  const id = ev.target.dataset.del;
+  if (!id) return;
+  expenses = expenses.filter(e => e.id !== Number(id));
+  saveExpenses();
+  renderAll();
+});
+
+$("saveBudget").addEventListener("click", () => {
+  budget = Math.max(0, parseFloat($("budgetInput").value) || 0);
+  localStorage.setItem(BUDGET_KEY, String(budget));
+  renderSummary();
+});
+
+$("filterPeriod").addEventListener("change", renderTable);
+$("filterCategory").addEventListener("change", renderTable);
+
+$("clearAll").addEventListener("click", () => {
+  if (!expenses.length) return;
+  if (confirm("هل أنت متأكد من حذف جميع المصروفات؟ لا يمكن التراجع.")) {
+    expenses = [];
+    saveExpenses();
+    renderAll();
+  }
+});
+
+$("exportCsv").addEventListener("click", () => {
+  if (!expenses.length) return;
+  const rows = [["التاريخ", "الفئة", "الملاحظة", "المبلغ"]];
+  for (const e of [...expenses].sort((a, b) => a.date.localeCompare(b.date))) {
+    rows.push([e.date, e.category, e.note || "", e.amount]);
+  }
+  const csv = "﻿" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "expenses-" + todayStr() + ".csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+renderAll();
+</script>
+</body>
+</html>
